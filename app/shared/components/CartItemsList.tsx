@@ -48,55 +48,59 @@ const CartItemsList: React.FC<CartItemsListProps> = ({
             <Text style={styles.emptyText}>No medicines selected</Text>
           </View>
         ) : (
-          items.map((ci, idx) => (
-            <View
-              key={`${ci.id ?? idx}_${ci.cartId ?? 0}`}
-              style={styles.itemWrapper}
-            >
-              <View style={styles.medicineItem}>
-                <View style={styles.medicineMainInfo}>
-                  <Text style={styles.medicineName} numberOfLines={2}>
-                    {ci.name}
-                  </Text>
-                  {!!ci.subtitle ? (
-                    <Text style={styles.medicinePack}>{ci.subtitle}</Text>
-                  ) : null}
-                </View>
-
-                <View style={styles.medicineActionGroup}>
-                  <View style={styles.priceContainer}>
-                    {!!(ci.originalPrice && ci.originalPrice > ci.price) ? (
-                      <Text style={styles.originalPrice}>
-                        {"\u20B9"}
-                        {Math.round(ci.originalPrice)}
-                      </Text>
-                    ) : null}
-                    <Text style={styles.currentPrice}>
-                      {"\u20B9"}
-                      {Math.round(ci.price)}
+          items.map((ci, idx) => {
+            const price = Number(ci.price) || 0;
+            const originalPrice = Number(ci.originalPrice) || 0;
+            return (
+              <View
+                key={`${ci.id ?? idx}_${ci.cartId ?? 0}`}
+                style={styles.itemWrapper}
+              >
+                <View style={styles.medicineItem}>
+                  <View style={styles.medicineMainInfo}>
+                    <Text style={styles.medicineName} numberOfLines={2}>
+                      {ci.name}
                     </Text>
+                    {!!ci.subtitle ? (
+                      <Text style={styles.medicinePack}>{ci.subtitle}</Text>
+                    ) : null}
                   </View>
 
-                  <View style={styles.qtyControl}>
-                    <TouchableOpacity
-                      style={styles.qtyButton}
-                      onPress={() => onDecreaseQuantity(ci.id)}
-                    >
-                      <Text style={styles.qtyBtnText}>{"\u2212"}</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.qtyText}>{ci.quantity || 1}</Text>
-                    <TouchableOpacity
-                      style={styles.qtyButton}
-                      onPress={() => onIncreaseQuantity(ci.id)}
-                    >
-                      <Text style={styles.qtyBtnText}>+</Text>
-                    </TouchableOpacity>
+                  <View style={styles.medicineActionGroup}>
+                    <View style={styles.priceContainer}>
+                      {!!(originalPrice && originalPrice > price) ? (
+                        <Text style={styles.originalPrice}>
+                          {"\u20B9"}
+                          {originalPrice.toFixed(2)}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.currentPrice}>
+                        {"\u20B9"}
+                        {price.toFixed(2)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.qtyControl}>
+                      <TouchableOpacity
+                        style={styles.qtyButton}
+                        onPress={() => onDecreaseQuantity(ci.id)}
+                      >
+                        <Text style={styles.qtyBtnText}>{"\u2212"}</Text>
+                      </TouchableOpacity>
+                      <Text style={styles.qtyText}>{ci.quantity || 1}</Text>
+                      <TouchableOpacity
+                        style={styles.qtyButton}
+                        onPress={() => onIncreaseQuantity(ci.id)}
+                      >
+                        <Text style={styles.qtyBtnText}>+</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
+                <View style={styles.itemDivider} />
               </View>
-              <View style={styles.itemDivider} />
-            </View>
-          ))
+            );
+          })
         )}
       </View>
 
@@ -106,7 +110,7 @@ const CartItemsList: React.FC<CartItemsListProps> = ({
             <Text style={styles.deliveryLabel}>Item Price</Text>
             <Text style={styles.deliveryValue}>
               {"\u20B9"}
-              {itemsTotal.toFixed(0)}
+              {itemsTotal.toFixed(2)}
             </Text>
           </View>
           <View style={styles.deliveryRow}>
@@ -121,7 +125,7 @@ const CartItemsList: React.FC<CartItemsListProps> = ({
             <Text style={styles.toPayLabel}>TO PAY</Text>
             <Text style={styles.toPayValue}>
               {"\u20B9"}
-              {displayedTotal.toFixed(0)}
+              {displayedTotal.toFixed(2)}
             </Text>
           </View>
         </View>

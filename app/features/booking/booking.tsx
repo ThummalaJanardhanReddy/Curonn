@@ -1659,9 +1659,8 @@ export default function BookingScreen() {
     typeof discountPercent === "number" && !isNaN(discountPercent)
       ? discountPercent
       : 0;
-  const medicineDiscountAmount = Math.round(
-    (safeItemsTotal * safeDiscountPercent) / 100,
-  );
+  const medicineDiscountAmount =
+    Math.round(((safeItemsTotal * safeDiscountPercent) / 100) * 100) / 100;
 
   const medicineTotalAmount = safeItemsTotal - medicineDiscountAmount;
 
@@ -2464,7 +2463,7 @@ export default function BookingScreen() {
                         }}
                       >
                         -{"\u20B9"}
-                        {medicineDiscountAmount}
+                        {medicineDiscountAmount.toFixed(2)}
                       </Text>
                     </View>
                   );
@@ -2477,7 +2476,7 @@ export default function BookingScreen() {
                 <View style={[styles.chargeRow, { marginTop: 5 }]}>
                   <Text style={styles.totalLabelNew}>TO PAY</Text>
                   <Text style={styles.totalValueNew}>
-                    ₹{displayedTotal.toFixed(0)}
+                    ₹{displayedTotal.toFixed(2)}
                   </Text>
                 </View>
               </View>
@@ -2503,7 +2502,7 @@ export default function BookingScreen() {
           {/* Book Now Button */}
           <View style={styles.footer}>
             <PrimaryButton
-              title={`Confirm & Pay \u20B9${displayedTotal.toFixed(0)}`}
+              title={`Confirm & Pay \u20B9${displayedTotal.toFixed(2)}`}
               onPress={handleBookNowMed}
               style={{ width: "100%" }}
               disabled={loading}
