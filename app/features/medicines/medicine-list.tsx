@@ -413,7 +413,11 @@ export default function MedicineListScreen() {
               </Text>
 
               <View style={styles.actionUnderSubtitle}>
-                {isInCart ? (
+                {!item.inStock ? (
+                  <View style={styles.outOfStockPill}>
+                    <Text style={styles.outOfStockText}>Out of Stock</Text>
+                  </View>
+                ) : isInCart ? (
                   <View style={styles.quantityPill}>
                     <TouchableOpacity onPress={() => handleDecrement(item.id)}>
                       <Text style={styles.quantitySign}>-</Text>
@@ -811,6 +815,20 @@ const styles = StyleSheet.create({
   },
   addPillText: {
     color: colors.primary,
+    fontSize: getResponsiveFontSize(12),
+    fontWeight: "500",
+    fontFamily: fonts.regular,
+  },
+  outOfStockPill: {
+    alignItems: "center",
+    borderColor: "#cccccc",
+    borderWidth: 1,
+    borderRadius: getResponsiveSpacing(20),
+    paddingHorizontal: getResponsiveSpacing(14),
+    paddingVertical: getResponsiveSpacing(6),
+  },
+  outOfStockText: {
+    color: "#999999",
     fontSize: getResponsiveFontSize(12),
     fontWeight: "500",
     fontFamily: fonts.regular,

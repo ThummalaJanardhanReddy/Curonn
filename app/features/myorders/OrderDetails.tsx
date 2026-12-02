@@ -120,16 +120,24 @@ function OrderDetails({
   const insets = useSafeAreaInsets();
 
   const handleViewWellnessDetailsPress = () => {
-    router.push({
-      pathname: "/wellnessdetails",
-      params: {
-        wellnessMasterId: orderDetails.data.programId || orderDetails.data.id,
-        bookingId: orderDetails.data.wellnessBookingId || null,
-        enrolled: "true",
-        startDate: orderDetails.data.startFrom ?? "",
-        endDate: orderDetails.data.endFrom ?? "",
-      },
-    });
+    // Close this Modal first and let its dismiss animation finish before
+    // pushing the next screen — on iOS, presenting a new route while this
+    // Modal is still visible queues the navigation until the modal closes,
+    // which looks like "View Details opens only after the modal closes".
+    if (onClose) onClose();
+    setTimeout(() => {
+      router.push({
+        pathname: "/wellnessdetails",
+        params: {
+          wellnessMasterId:
+            orderDetails.data.programId || orderDetails.data.id,
+          bookingId: orderDetails.data.wellnessBookingId || null,
+          enrolled: "true",
+          startDate: orderDetails.data.startFrom ?? "",
+          endDate: orderDetails.data.endFrom ?? "",
+        },
+      });
+    }, 300);
   };
 
   const handleCancelPress = () => {
@@ -2365,6 +2373,22 @@ function OrderDetails({
                             </Text>
                           </View>
                         )}
+                        {orderDetails.data.startFrom && (
+                          <View style={styles.paymentsection}>
+                            <Text style={styles.paidlabel1}>Start</Text>
+                            <Text style={styles.durationvalue}>
+                              {orderDetails.data.startFrom.split("T")[0]}
+                            </Text>
+                          </View>
+                        )}
+                        {orderDetails.data.endFrom && (
+                          <View style={styles.paymentsection}>
+                            <Text style={styles.paidlabel1}>End</Text>
+                            <Text style={styles.durationvalue}>
+                              {orderDetails.data.endFrom.split("T")[0]}
+                            </Text>
+                          </View>
+                        )}
                         <View style={styles.paymentsection}>
                           <Text style={styles.paidlabel}>Paid Amount</Text>
                           <Text style={styles.paymentvalue}>
@@ -2393,9 +2417,12 @@ function OrderDetails({
                             {orderDetails.data.statusName === "Requested" ||
                             order.statusName === "Requested"
                               ? "Pending"
-                              : orderDetails.data.statusName ||
-                                order.statusName ||
-                                "N/A"}
+                              : orderDetails.data.statusName === "Ongoing" ||
+                                  order.statusName === "Ongoing"
+                                ? "Running"
+                                : orderDetails.data.statusName ||
+                                  order.statusName ||
+                                  "N/A"}
                           </Text>
                         </View>
                       </View>
@@ -2569,9 +2596,7 @@ function OrderDetails({
             )}
 
             {orderDetails?.type === "wellness" &&
-              !["Completed", "Cancelled"].includes(
-                orderDetails.data.statusName,
-              ) && (
+              orderDetails.data.statusName !== "Cancelled" && (
                 <View style={styles.footerRow}>
                   <TouchableOpacity
                     style={styles.cancelOrderBtn}

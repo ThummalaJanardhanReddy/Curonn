@@ -9,7 +9,9 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
+import RenderHTML from "react-native-render-html";
 import { useRoute } from "@react-navigation/native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import axiosClient from "@/src/api/axiosClient";
@@ -389,7 +391,9 @@ export default function WellnessDetailsScreen() {
   const [activity, setActivity] = useState();
   const [vitals, setVitals] = useState();
   const [diet, setDiet] = useState();
+  const [teamNotes, setTeamNotes] = useState<any[]>();
   const { user } = useUserStore();
+  const { width } = useWindowDimensions();
 
   // Select program data based on details (fallback to Immunity Booster)
   type WellnessProgramKey = keyof typeof wellnessProgramsData;
@@ -446,26 +450,35 @@ export default function WellnessDetailsScreen() {
     try {
       if (!user?.eId) return;
       const res = await axiosClient.get<ICareteam[]>(
-        ApiRoutes.WellnessData.getCareTeam(user?.eId),
+        ApiRoutes.WellnessData.getCareTeam(user?.eId, Number(bookingId)),
       );
       // console.log("careteam : ", res.data);
       const data = res.data?.find((d) => d.wellnessBookingId.toString() === bookingId?.toString());
       const formattedData = [
-        { label: data?.nutritionistSpeciality, value: data?.nutritionistName },
         {
-          label: data?.physiotherapistSpeciality,
-          value: data?.physiotherapistName,
+          label: "Primary Physician",
+          value: data?.primaryPhysicianName
+            ? "Dr. " + data.primaryPhysicianName
+            : undefined,
         },
         {
-          label: data?.primaryPhysicianSpeciality,
-          value: data?.primaryPhysicianName,
+          label: data?.nutritionistSpeciality,
+          value: data?.nutritionistName
+            ? "Dr. " + data.nutritionistName
+            : undefined,
         },
         {
-          label: data?.careCoordinatorSpeciality,
+          label: "Physiotherapist",
+          value: data?.physiotherapistName
+            ? "Dr. " + data.physiotherapistName
+            : undefined,
+        },
+        {
+          label: "Care Coordinator",
           value: data?.careCoordinatorName,
         },
-      ];
-      setCareteam(formattedData);
+      ].filter((item) => item.value);
+      setCareteam(formattedData.length ? formattedData : null);
     } catch (error) {
       console.log("careteam fetch error: ", error);
     }
@@ -497,7 +510,10 @@ export default function WellnessDetailsScreen() {
     try {
       if (!user?.eId) return;
       const res = await axiosClient.get(
-        ApiRoutes.WellnessData.getPatientVitalsMonitoring(user?.eId),
+        ApiRoutes.WellnessData.getPatientVitalsMonitoring(
+          user?.eId,
+          Number(bookingId),
+        ),
       );
       setVitals(normalizeMonitoringResponse(res));
       // console.log("vitals data: ", res);
@@ -510,7 +526,10 @@ export default function WellnessDetailsScreen() {
     try {
       if (!user?.eId) return;
       const res = await axiosClient.get(
-        ApiRoutes.WellnessData.getPatientActivity(user?.eId),
+        ApiRoutes.WellnessData.getPatientActivity(
+          user?.eId,
+          Number(bookingId),
+        ),
       );
       setActivity(normalizeMonitoringResponse(res));
       // console.log("activity data: ", res);
@@ -523,7 +542,10 @@ export default function WellnessDetailsScreen() {
     try {
       if (!user?.eId) return;
       const res = await axiosClient.get(
-        ApiRoutes.WellnessData.getPatientDiet(user?.eId),
+        ApiRoutes.WellnessData.getPatientDiet(
+          user?.eId,
+          Number(bookingId),
+        ),
       );
       setDiet(normalizeMonitoringResponse(res));
       // console.log("Diet data: ", res);
@@ -532,11 +554,24 @@ export default function WellnessDetailsScreen() {
     }
   };
 
+  const fetchTeamNotes = async () => {
+    try {
+      if (!user?.eId || !bookingId) return;
+      const res = await axiosClient.get(
+        ApiRoutes.WellnessData.getTeamNotes(user?.eId, Number(bookingId)),
+      );
+      setTeamNotes(res?.data ?? []);
+    } catch (error) {
+      console.error("fetch team notes error: ", error);
+    }
+  };
+
   useEffect(() => {
     fetchCareteam();
     fetchVitals();
     fetchActivity();
     fetchDiet();
+    fetchTeamNotes();
   }, [user?.eId]);
 
   const handleSubscribe = () => {
@@ -575,6 +610,15 @@ export default function WellnessDetailsScreen() {
     );
   }
 
+  const SectionHeader = ({ icon, title }: { icon?: string; title?: string }) => (
+    <View style={styles.sectionHeader}>
+      <View style={styles.sectionIconCircle}>
+        <Text style={styles.sectionIconText}>{icon}</Text>
+      </View>
+      <Text style={styles.sectionTitle}>{title}</Text>
+    </View>
+  );
+
   const CareteamInfoSection = ({
     title,
     icon,
@@ -585,15 +629,18 @@ export default function WellnessDetailsScreen() {
     data?: { label: string; value: string }[];
   }) => (
     <View style={styles.sectionCard}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionIcon}>{icon}</Text>
-        <Text style={styles.sectionTitle}>{title}</Text>
-      </View>
+      <SectionHeader icon={icon} title={title} />
 
       <View style={styles.sectionDivider} />
 
       {data?.map((item, index) => (
-        <View key={index} style={styles.infoRow}>
+        <View
+          key={index}
+          style={[
+            styles.infoRow,
+            index === data.length - 1 && { paddingBottom: 0 },
+          ]}
+        >
           <Text style={styles.infoLabel}>{item.label}</Text>
           <Text style={styles.infoValue}>{item.value}</Text>
         </View>
@@ -698,23 +745,28 @@ export default function WellnessDetailsScreen() {
     exclude = [],
   }: {
     title?: string;
-    icon?: React.ReactNode;
+    icon?: string;
     data: Record<string, any>;
     dataTypes: any[];
     exclude?: string[];
   }) => {
-    const fields = renderSection(dataTypes, data);
+    const fields = renderSection(dataTypes, data, exclude);
     if (!fields.length) return null;
 
     return (
-      <View style={styles.section}>
-        {icon}
-        {title && <Text style={styles.sectionTitle}>{title}</Text>}
+      <View style={styles.sectionCard}>
+        <SectionHeader icon={icon} title={title} />
 
         <View style={styles.sectionDivider} />
 
-        {fields.map(({ key, title, unit, value }) => (
-          <View key={key} style={styles.infoRow}>
+        {fields.map(({ key, title, unit, value }, index) => (
+          <View
+            key={key}
+            style={[
+              styles.infoRow,
+              index === fields.length - 1 && { paddingBottom: 0 },
+            ]}
+          >
             <Text style={styles.infoLabel}>{title}</Text>
 
             <Text style={styles.infoValue}>
@@ -723,6 +775,77 @@ export default function WellnessDetailsScreen() {
             </Text>
           </View>
         ))}
+      </View>
+    );
+  };
+
+  const formatUserType = (userType?: string) => {
+    const map: Record<string, string> = {
+      primaryphysician: "Primary Physician",
+      nutritionist: "Nutritionist",
+      physiotherapist: "Physiotherapist",
+      carecoordinator: "Care Coordinator",
+    };
+    if (!userType) return "";
+    return (
+      map[userType.toLowerCase()] ||
+      userType.charAt(0).toUpperCase() + userType.slice(1)
+    );
+  };
+
+  const TeamNotesSection = ({ data }: { data?: any[] }) => {
+    if (!data || !data.length) return null;
+
+    return (
+      <View style={styles.sectionCard}>
+        <SectionHeader icon="📝" title="Team Notes" />
+
+        <View style={styles.sectionDivider} />
+
+        {data.map((note, index) => {
+          const displayName =
+            note.userType?.toLowerCase() !== "carecoordinator" &&
+            note.teamUserName
+              ? `Dr. ${note.teamUserName}`
+              : note.teamUserName;
+          const initial = note.teamUserName?.trim()?.charAt(0)?.toUpperCase() || "?";
+
+          return (
+            <View
+              key={note.notesId ?? index}
+              style={[
+                styles.noteItem,
+                index === data.length - 1 && {
+                  marginBottom: 0,
+                  paddingBottom: 0,
+                  borderBottomWidth: 0,
+                },
+              ]}
+            >
+              <View style={styles.noteHeaderRow}>
+                <View style={styles.noteAvatar}>
+                  <Text style={styles.noteAvatarText}>{initial}</Text>
+                </View>
+                <View style={styles.noteAuthorBlock}>
+                  <Text style={styles.noteAuthor}>{displayName}</Text>
+                  <Text style={styles.noteRole}>
+                    {formatUserType(note.userType)}
+                  </Text>
+                </View>
+                {note.createdOn && (
+                  <Text style={styles.noteDate}>
+                    {dayjs(note.createdOn).format("DD MMM YYYY")}
+                  </Text>
+                )}
+              </View>
+              <RenderHTML
+                contentWidth={width - 80}
+                source={{ html: note.notes || "" }}
+                baseStyle={styles.noteText}
+              />
+            </View>
+          );
+        })}
       </View>
     );
   };
@@ -777,21 +900,53 @@ export default function WellnessDetailsScreen() {
           {/* Program Name */}
           {isEnrolled ? (
             <>
-              <View style={styles.listofbenefits}>
-                {careteam && (
-                  <CareteamInfoSection title="Care Team" data={careteam} />
-                )}
-                {activity && (
-                 
-                  <PhysioSection
-                    title="Physio Health Screening"
-                    data={activity}
-                    dataTypes={PhysioTypes}
-                  />
-                )}
-                {vitals && <PhysioSection title="Vitals" data={vitals} dataTypes={VitalsTypes}/>}
+              <View style={styles.enrolledWrapper}>
+                {careteam || activity || vitals || diet || teamNotes?.length ? (
+                  <>
+                    {careteam && (
+                      <CareteamInfoSection
+                        title="Care Team"
+                        icon="👥"
+                        data={careteam}
+                      />
+                    )}
+                    {activity && (
+                      <PhysioSection
+                        title="Physio Health Screening"
+                        icon="🏃"
+                        data={activity}
+                        dataTypes={PhysioTypes}
+                      />
+                    )}
+                    {vitals && (
+                      <PhysioSection
+                        title="Vitals"
+                        icon="❤️"
+                        data={vitals}
+                        dataTypes={VitalsTypes}
+                      />
+                    )}
 
-                {diet && <PhysioSection title="Diet & Nutrition" data={diet} dataTypes={DietNutritionTypes}/>}
+                    {diet && (
+                      <PhysioSection
+                        title="Diet & Nutrition"
+                        icon="🥗"
+                        data={diet}
+                        dataTypes={DietNutritionTypes}
+                      />
+                    )}
+
+                    <TeamNotesSection data={teamNotes} />
+                  </>
+                ) : (
+                  <View style={styles.sectionCard}>
+                    <Text style={styles.emptyWellnessText}>
+                      Our team is working on your wellness programme. Once
+                      activated, you can view your personalised health
+                      information.
+                    </Text>
+                  </View>
+                )}
               </View>
             </>
           ) : (
@@ -1112,6 +1267,11 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingHorizontal: 20,
   },
+  enrolledWrapper: {
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 8,
+  },
   benefitRow1: {
     flexDirection: "row",
     alignItems: "center",
@@ -1154,6 +1314,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     color: "#555",
     fontSize: 12,
+  },
+  emptyWellnessText: {
+    fontFamily: fonts.regular,
+    color: "#1a1a1a",
+    fontSize: 15,
+    lineHeight: 20,
+    textAlign: "center",
+    paddingVertical: 24,
   },
   container: {
     flex: 1,
@@ -1369,6 +1537,20 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
 
+  sectionIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#F3E6F2",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 10,
+  },
+
+  sectionIconText: {
+    fontSize: 16,
+  },
+
   sectionTitle1: {
     fontSize: 16,
     fontFamily: fonts.medium,
@@ -1385,13 +1567,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
 
   infoLabel: {
     flex: 1,
-    fontSize: 14,
-    color: colors.black,
+    fontSize: 13,
+    color: "#777777",
+    paddingRight: 10,
   },
 
   infoValue: {
@@ -1400,5 +1583,53 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     color: colors.text,
     textAlign: "right",
+  },
+  noteItem: {
+    marginBottom: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEEEEE",
+  },
+  noteHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  noteAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 10,
+  },
+  noteAvatarText: {
+    color: "#fff",
+    fontSize: 13,
+    fontFamily: fonts.medium,
+  },
+  noteAuthorBlock: {
+    flex: 1,
+  },
+  noteAuthor: {
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    color: colors.text,
+  },
+  noteRole: {
+    fontSize: 11,
+    color: "#999999",
+    marginTop: 1,
+  },
+  noteDate: {
+    fontSize: 11,
+    color: "#999999",
+    marginLeft: 8,
+  },
+  noteText: {
+    fontSize: 13,
+    color: "#444444",
+    lineHeight: 19,
   },
 });

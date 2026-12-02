@@ -318,7 +318,7 @@ export default function HomeScreen() {
                 });
               }}
             >
-              {item.enrolled ? "View subscription details" : "Get Now"}
+              {item.enrolled ? "View program details" : "Get Now"}
             </Button>
           </View>
         </View>

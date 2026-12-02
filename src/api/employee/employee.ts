@@ -194,10 +194,16 @@ export const WellnessApi = {
   Wellnesscancel: (bookingId: string | number, reason: string | number) =>
     `/wellnessBooking/cancel/?bookingId=${bookingId}&reason=${reason}`,
   getEnrolledPrograms: (patientId: string | number) => `/wellnessBooking/recent-wellness-program/${patientId}`,
-  getCareTeam: (patientId: string | number) => `/Employee/GetEmployeeCareTeam?eid=${patientId}`,
-  getPatientVitalsMonitoring: (patinetId: string | number) => `/PatientVitalsMonitoring/GetByPatient/${patinetId}`,
-  getPatientActivity: (patientId: string | number) => `/PatientActivity/GetByPatient/${patientId}`,
-  getPatientDiet: (patientId: string | number) => `/PatientDietNutrition/GetByPatient/${patientId}`,
+  getCareTeam: (patientId: string | number, wellnessBookingId: string | number) =>
+    `/Employee/GetEmployeeCareTeam?eid=${patientId}&wellnessbookingid=${wellnessBookingId}`,
+  getPatientVitalsMonitoring: (patinetId: string | number, wellnessId: string | number) =>
+    `/PatientVitalsMonitoring/GetByPatient/${patinetId}?wellnessId=${wellnessId}`,
+  getPatientActivity: (patientId: string | number, wellnessId: string | number) =>
+    `/PatientActivity/GetByPatient/${patientId}?wellnessId=${wellnessId}`,
+  getPatientDiet: (patientId: string | number, wellnessId: string | number) =>
+    `/PatientDietNutrition/GetByPatient/${patientId}?wellnessId=${wellnessId}`,
+  getTeamNotes: (patientId: string | number, wellnessBookingId: string | number) =>
+    `/wellnessBooking/get-wellness-team-notes?patientId=${patientId}&wellnessBookingId=${wellnessBookingId}`,
 } as const;
 
 export const PrescriptionOrdersApi = {

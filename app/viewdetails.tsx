@@ -312,6 +312,8 @@ export default function ViewDetailsScreen() {
           subtitle: medicineDetails.streepBoxQty ?? "",
           curonnPrice:
             medicineDetails.curonnPrice ?? medicineDetails.curonnprice ?? 0,
+          streepBoxPrice:
+            medicineDetails.streepBoxPrice ?? medicineDetails.mrp ?? 0,
         };
         // Find if item is already in cart
         const itemInCart = cartItems?.find(

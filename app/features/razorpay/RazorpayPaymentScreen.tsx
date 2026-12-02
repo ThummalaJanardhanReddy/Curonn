@@ -1,5 +1,5 @@
 import { colors } from "@/app/shared/styles/commonStyles";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { View, BackHandler, StatusBar, Linking } from "react-native";
 import {
   SafeAreaView,
@@ -7,8 +7,8 @@ import {
 } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
-//const RAZORPAY_KEY_ID = "rzp_live_TXDv4ySvPCeAlK";
-const RAZORPAY_KEY_ID = "rzp_test_SEr0Dn9sZ2CsDF";
+const RAZORPAY_KEY_ID = "rzp_live_TXDv4ySvPCeAlK";
+//const RAZORPAY_KEY_ID = "rzp_test_SEr0Dn9sZ2CsDF";
 
 // Derived from whichever key above is active, so it can't drift out of sync.
 export const IS_RAZORPAY_LIVE_MODE = RAZORPAY_KEY_ID.startsWith("rzp_live_");
@@ -33,6 +33,7 @@ const RazorpayPaymentScreen: React.FC<RazorpayPaymentScreenProps> = ({
   onFailure,
 }) => {
   const insets = useSafeAreaInsets();
+  const webviewRef = useRef<WebView>(null);
   // ✅ Handle Android hardware back
   useEffect(() => {
     const backHandler = BackHandler.addEventListener(
@@ -114,11 +115,21 @@ const RazorpayPaymentScreen: React.FC<RazorpayPaymentScreenProps> = ({
         edges={[]}
       >
         <WebView
+          ref={webviewRef}
           originWhitelist={["*"]}
           source={{ html: htmlContent }}
           javaScriptEnabled={true}
           domStorageEnabled={true}
           startInLoadingState={true}
+          onContentProcessDidTerminate={() => {
+            // iOS killed the WKWebView's content process (usually memory
+            // pressure in the Simulator). Reload instead of leaving a blank,
+            // dead WebView on screen.
+            console.log(
+              "RazorpayPaymentScreen: WebView content process terminated, reloading",
+            );
+            webviewRef.current?.reload();
+          }}
           onMessage={(event) => {
             console.log("RAW MESSAGE:", event.nativeEvent.data);
 
@@ -145,14 +156,23 @@ const RazorpayPaymentScreen: React.FC<RazorpayPaymentScreenProps> = ({
             if (
               url.startsWith("http://") ||
               url.startsWith("https://") ||
-              url === "about:blank"
+              url.startsWith("about:") ||
+              url.startsWith("data:")
             ) {
+              // about:blank / about:srcdoc are internal iframe navigations
+              // Razorpay's checkout UI renders itself in (e.g. card/UPI forms) —
+              // let the WebView handle them instead of handing off to native.
               return true;
             }
             // intent://, upi://, tez://, phonepe:// etc — hand off to native
-            Linking.canOpenURL(url).then((supported) => {
-              if (supported) Linking.openURL(url);
-            });
+            Linking.canOpenURL(url)
+              .then((supported) => {
+                if (supported) Linking.openURL(url);
+              })
+              .catch(() => {
+                // Unsupported/malformed scheme — nothing we can do, avoid an
+                // uncaught promise rejection crashing the WebView process.
+              });
             return false;
           }}
           onOpenWindow={(event) => {
@@ -166,12 +186,11 @@ const RazorpayPaymentScreen: React.FC<RazorpayPaymentScreenProps> = ({
       window.ReactNativeWebView.postMessage(JSON.stringify({ success: false, jsError: msg }));
       return true;
     };
+    window.alert = function(msg) {
+      console.log('JS ALERT:', msg);
+    };
     true;
   `}
-          onJsAlert={(event, callback) => {
-            console.log("JS ALERT:", event.nativeEvent.message);
-            callback(); // dismiss without showing native dialog
-          }}
         />
       </SafeAreaView>
     </View>
